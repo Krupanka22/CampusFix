@@ -1,0 +1,47 @@
+services:
+  init:
+    image: python:3.12-alpine
+    volumes:
+      - credentials:/keys
+    command: ["python","-c","import pathlib,secrets; p=pathlib.Path('/keys'); [(p/n).write_text(secrets.token_urlsafe(48)) for n in ['db','django'] if not (p/n).exists()]"]
+  db:
+    image: postgres:16-alpine
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: campusfix
+      POSTGRES_USER: campusfix
+      POSTGRES_PASSWORD_FILE: /keys/db
+    volumes:
+      - credentials:/keys:ro
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U campusfix -d campusfix"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: {context: ., dockerfile: Dockerfile.backend}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: campusfix
+      POSTGRES_USER: campusfix
+      CAMPUSFIX_MODE: ${CAMPUSFIX_MODE:-demo}
+    command: ["sh","-c","export POSTGRES_PASSWORD=$$(cat /keys/db) DJANGO_SECRET_KEY=$$(cat /keys/django); python manage.py migrate && python manage.py seed_demo && python manage.py runserver 0.0.0.0:8000 --noreload --insecure"]
+    volumes:
+      - credentials:/keys:ro
+      - media:/app/media
+    ports: ["127.0.0.1:8000:8000"]
+  frontend:
+    build: {context: ., dockerfile: Dockerfile.frontend}
+    environment: {BACKEND_URL: "http://backend:8000"}
+    depends_on: [backend]
+    ports: ["127.0.0.1:5173:5173"]
+volumes:
+  database:
+  credentials:
+  media:
