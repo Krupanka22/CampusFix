@@ -47,7 +47,9 @@ cd frontend
 npm run dev
 ```
 
-Open http://localhost:5173 in your browser.
+Open the **Local URL printed by the frontend terminal**. The default is http://localhost:5173, but that address may already belong to another project.
+
+If ports 5173 or 8000 are occupied, run `.\start.bat` from the project folder instead of the separate commands above. It selects free ports and opens CampusFix. Use the URL it prints, also saved in `.runtime/connection.json`. Do not open an older project's localhost address.
 
 ## Project details
 
